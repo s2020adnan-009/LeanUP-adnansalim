@@ -1,0 +1,1109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>LeanUp - Smart Nutrition & Fitness</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['-apple-system', 'BlinkMacSystemFont', 'San Francisco', 'Segoe UI', 'Roboto', 'Helvetica Neue', 'sans-serif'],
+                    },
+                    colors: {
+                        glass: 'rgba(255, 255, 255, 0.05)',
+                        glassBorder: 'rgba(255, 255, 255, 0.1)',
+                        emerald: {
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* Glassmorphism & Animations */
+        body {
+            background-color: #020617; /* Slate 950 */
+            color: #f8fafc;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* Ambient Background Orbs */
+        .bg-orb-1 {
+            position: fixed; top: -10%; left: -10%; width: 50vw; height: 50vw;
+            background: radial-gradient(circle, rgba(16,185,129,0.15) 0%, rgba(0,0,0,0) 70%);
+            border-radius: 50%; filter: blur(60px); z-index: -1; animation: float 10s infinite alternate;
+        }
+        .bg-orb-2 {
+            position: fixed; bottom: -10%; right: -10%; width: 60vw; height: 60vw;
+            background: radial-gradient(circle, rgba(14,165,233,0.1) 0%, rgba(0,0,0,0) 70%);
+            border-radius: 50%; filter: blur(80px); z-index: -1; animation: float 12s infinite alternate-reverse;
+        }
+
+        @keyframes float {
+            0% { transform: translateY(0px) translateX(0px); }
+            100% { transform: translateY(30px) translateX(20px); }
+        }
+
+        .glass-card {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            border-radius: 1.5rem;
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.2);
+        }
+
+        .view-section {
+            display: none;
+            animation: fadeIn 0.4s ease-out forwards;
+            padding-bottom: 100px; /* Space for bottom nav */
+        }
+        .view-section.active { display: block; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Scanner Animation */
+        .scan-line {
+            width: 100%; height: 2px;
+            background: #34d399;
+            box-shadow: 0 0 10px #34d399, 0 0 20px #34d399;
+            position: absolute; top: 0; left: 0;
+            animation: scan 2s linear infinite;
+            display: none;
+            z-index: 20;
+        }
+        @keyframes scan {
+            0% { top: 0; }
+            50% { top: 100%; }
+            100% { top: 0; }
+        }
+
+        /* Fluid Water Animation */
+        .water-fill {
+            position: absolute;
+            bottom: 0; left: 0; width: 100%;
+            background: linear-gradient(to bottom, rgba(6,182,212,0.6), rgba(14,165,233,0.8));
+            transition: height 1.2s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 1;
+        }
+        .water-fill::before {
+            content: '';
+            position: absolute;
+            top: -10px; left: -50%;
+            width: 200%; height: 20px;
+            background: rgba(6,182,212,0.4);
+            border-radius: 50%;
+            animation: wave 3s infinite linear;
+        }
+        @keyframes wave {
+            0% { transform: translateX(0) scaleY(1); }
+            50% { transform: translateX(-25%) scaleY(1.5); }
+            100% { transform: translateX(-50%) scaleY(1); }
+        }
+
+        /* Hide Scrollbar */
+        ::-webkit-scrollbar { width: 0px; background: transparent; }
+
+        /* Form Inputs */
+        input, select {
+            background: rgba(255,255,255,0.05);
+            border: 1px solid rgba(255,255,255,0.1);
+            color: white;
+            border-radius: 0.75rem;
+            padding: 0.75rem 1rem;
+            width: 100%;
+            outline: none;
+            transition: all 0.2s;
+        }
+        input:focus, select:focus { border-color: #34d399; background: rgba(255,255,255,0.1); }
+        input::placeholder { color: rgba(255,255,255,0.3); }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #10b981, #0ea5e9);
+            color: white; font-weight: 600; padding: 0.75rem 1.5rem;
+            border-radius: 9999px; display: inline-block; text-align: center;
+            transition: transform 0.2s, opacity 0.2s; cursor: pointer;
+        }
+        .btn-primary:active { transform: scale(0.95); opacity: 0.9; }
+        .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+        /* Intro Screen */
+        #intro-screen {
+            position: fixed; inset: 0; z-index: 100;
+            background: #020617;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.8s ease-in-out;
+        }
+    </style>
+</head>
+<body class="antialiased min-h-screen relative selection:bg-emerald-500/30">
+
+    <div class="bg-orb-1"></div>
+    <div class="bg-orb-2"></div>
+
+    <div id="intro-screen">
+        <div class="text-center animate-[fadeIn_1s_ease-out]">
+            <i class="ph-fill ph-leaf text-emerald-400 text-6xl mb-4 inline-block animate-pulse"></i>
+            <h1 class="text-5xl font-bold tracking-tight mb-2 bg-gradient-to-r from-emerald-400 to-cyan-400 bg-clip-text text-transparent">LeanUp</h1>
+            <p class="text-slate-400 font-medium tracking-wide">Build a lighter body. Live a stronger life.</p>
+        </div>
+        <div class="absolute bottom-16 w-3/4 text-center animate-[fadeIn_2s_ease-out]">
+            <p class="text-sm text-slate-500 italic">"Small healthy steps today create a stronger tomorrow."</p>
+        </div>
+    </div>
+
+    <div id="app-container" class="hidden min-h-screen w-full max-w-md mx-auto relative pt-8 px-5">
+        
+        <header class="flex justify-between items-center mb-6 h-10" id="main-header">
+            <div id="header-left" class="flex items-center gap-2">
+                <i class="ph-fill ph-leaf text-emerald-400 text-2xl"></i>
+                <h2 class="text-xl font-bold tracking-tight" id="header-title">Home</h2>
+            </div>
+            <button onclick="nav('settings')" class="w-10 h-10 rounded-full glass-card flex items-center justify-center">
+                <i class="ph ph-user text-xl"></i>
+            </button>
+        </header>
+
+        <main id="view-home" class="view-section active">
+            <div class="glass-card p-4 mb-6 border-l-4 border-l-emerald-400 flex gap-4 items-center">
+                <i class="ph-fill ph-robot text-3xl text-emerald-400"></i>
+                <div>
+                    <h4 class="text-xs text-emerald-400 font-semibold uppercase tracking-wider mb-1">AI Coach</h4>
+                    <p id="ai-motivation-text" class="text-sm text-slate-300">Analyzing your potential...</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <div class="glass-card p-4 flex flex-col justify-between cursor-pointer" onclick="nav('weight')">
+                    <div class="flex items-center gap-2 text-slate-400 mb-2">
+                        <i class="ph ph-scales text-lg"></i>
+                        <span class="text-xs font-medium uppercase tracking-wider">Weight</span>
+                    </div>
+                    <div>
+                        <div id="home-weight-status" class="text-2xl font-bold text-white mb-1">-- kg</div>
+                        <div class="text-xs text-slate-400" id="home-weight-target">Set target &rarr;</div>
+                    </div>
+                </div>
+                <div class="glass-card p-4 flex flex-col justify-between cursor-pointer" onclick="nav('water')">
+                    <div class="flex items-center gap-2 text-cyan-400 mb-2">
+                        <i class="ph ph-drop text-lg"></i>
+                        <span class="text-xs font-medium uppercase tracking-wider">Hydration</span>
+                    </div>
+                    <div>
+                        <div id="home-water-status" class="text-2xl font-bold text-white mb-1">0%</div>
+                        <div class="w-full bg-white/10 rounded-full h-1.5 mt-2">
+                            <div id="home-water-bar" class="bg-cyan-400 h-1.5 rounded-full transition-all duration-1000" style="width: 0%"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-card p-5 mb-6 cursor-pointer" onclick="nav('goals')">
+                <div class="flex justify-between items-end mb-4">
+                    <div>
+                        <h3 class="text-lg font-semibold">Daily Goals</h3>
+                        <p class="text-xs text-slate-400">Consistency is key</p>
+                    </div>
+                    <span id="home-goals-text" class="text-emerald-400 font-bold">0%</span>
+                </div>
+                <div class="w-full bg-white/10 rounded-full h-2">
+                    <div id="home-goals-bar" class="bg-gradient-to-r from-emerald-400 to-cyan-400 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-3 pl-1">Quick Actions</h3>
+            <div class="grid grid-cols-4 gap-3">
+                <button onclick="nav('scanner')" class="glass-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-white/10 transition">
+                    <i class="ph ph-scan text-2xl text-emerald-400"></i>
+                    <span class="text-[10px] uppercase font-medium">Scan</span>
+                </button>
+                <button onclick="nav('meal-plan')" class="glass-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-white/10 transition">
+                    <i class="ph ph-fork-knife text-2xl text-orange-400"></i>
+                    <span class="text-[10px] uppercase font-medium">Meals</span>
+                </button>
+                <button onclick="nav('workout')" class="glass-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-white/10 transition">
+                    <i class="ph ph-barbell text-2xl text-purple-400"></i>
+                    <span class="text-[10px] uppercase font-medium">Workout</span>
+                </button>
+                <button onclick="nav('more')" class="glass-card p-3 flex flex-col items-center justify-center gap-2 hover:bg-white/10 transition">
+                    <i class="ph ph-squares-four text-2xl text-blue-400"></i>
+                    <span class="text-[10px] uppercase font-medium">More</span>
+                </button>
+            </div>
+        </main>
+
+        <main id="view-scanner" class="view-section">
+            <div class="relative w-full aspect-[3/4] bg-black rounded-3xl overflow-hidden mb-6 border border-white/10">
+                <video id="live-camera-feed" class="absolute inset-0 w-full h-full object-cover hidden" autoplay playsinline></video>
+                <canvas id="camera-canvas" class="absolute inset-0 w-full h-full object-cover hidden"></canvas>
+                
+                <img id="camera-feed-mock" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='400' height='600'><rect width='400' height='600' fill='%23111827'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='16'>Camera starting...</text></svg>" class="w-full h-full object-cover opacity-50" />
+                
+                <div class="absolute inset-8 border-2 border-dashed border-white/30 rounded-2xl pointer-events-none"></div>
+                <div class="absolute top-8 left-8 w-8 h-8 border-t-4 border-l-4 border-emerald-400 rounded-tl-2xl pointer-events-none"></div>
+                <div class="absolute top-8 right-8 w-8 h-8 border-t-4 border-r-4 border-emerald-400 rounded-tr-2xl pointer-events-none"></div>
+                <div class="absolute bottom-8 left-8 w-8 h-8 border-b-4 border-l-4 border-emerald-400 rounded-bl-2xl pointer-events-none"></div>
+                <div class="absolute bottom-8 right-8 w-8 h-8 border-b-4 border-r-4 border-emerald-400 rounded-br-2xl pointer-events-none"></div>
+                
+                <div id="scan-line" class="scan-line"></div>
+
+                <div class="absolute inset-x-0 bottom-12 flex justify-center z-30">
+                    <button id="btn-scan" onclick="captureAndScan()" class="bg-emerald-500/90 backdrop-blur text-white px-8 py-4 rounded-full font-bold border border-emerald-400 shadow-[0_0_25px_rgba(16,185,129,0.5)] flex items-center gap-2 transform transition active:scale-95">
+                        <i class="ph ph-aperture text-2xl"></i> Capture & Analyze
+                    </button>
+                </div>
+            </div>
+
+            <div id="scan-result" class="glass-card p-5 hidden animate-[fadeIn_0.3s]">
+                <div class="flex justify-between items-start mb-4">
+                    <div>
+                        <h3 id="scan-name" class="text-2xl font-bold text-white mb-1">--</h3>
+                        <span id="scan-verdict" class="inline-block px-2 py-1 bg-emerald-500/20 text-emerald-400 text-xs font-semibold rounded-md">Excellent for weight loss</span>
+                    </div>
+                    <div class="text-right">
+                        <div id="scan-cal" class="text-xl font-bold text-orange-400">-- kcal</div>
+                        <div id="scan-energy" class="text-xs text-slate-400 mt-1">Energy: High</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-4 gap-2 mb-4 text-center">
+                    <div class="bg-white/5 rounded-xl p-2"><div class="text-xs text-slate-400">Protein</div><div id="scan-p" class="font-semibold text-sm">--</div></div>
+                    <div class="bg-white/5 rounded-xl p-2"><div class="text-xs text-slate-400">Carbs</div><div id="scan-c" class="font-semibold text-sm">--</div></div>
+                    <div class="bg-white/5 rounded-xl p-2"><div class="text-xs text-slate-400">Fat</div><div id="scan-f" class="font-semibold text-sm">--</div></div>
+                    <div class="bg-white/5 rounded-xl p-2"><div class="text-xs text-slate-400">Fiber</div><div id="scan-fi" class="font-semibold text-sm">--</div></div>
+                </div>
+
+                <button class="w-full btn-primary" onclick="showSuccessAnimation('Added!', 'Logged to your daily intake.'); nav('home')"><i class="ph ph-plus mr-2"></i>Log to Diary</button>
+            </div>
+        </main>
+
+        <main id="view-meal-plan" class="view-section">
+            <div class="flex bg-white/5 rounded-xl p-1 mb-6">
+                <button onclick="switchMealTab('structure')" id="tab-structure" class="flex-1 py-2 text-sm font-medium rounded-lg bg-white/10 text-white transition">Structure</button>
+                <button onclick="switchMealTab('meals')" id="tab-meals" class="flex-1 py-2 text-sm font-medium rounded-lg text-slate-400 transition">Journey</button>
+                <button onclick="switchMealTab('ingredients')" id="tab-ingredients" class="flex-1 py-2 text-sm font-medium rounded-lg text-slate-400 transition">Custom</button>
+            </div>
+
+            <div id="content-structure" class="space-y-4">
+                <p class="text-sm text-slate-300 mb-4">A structured visual guide for fat-loss optimized daily eating.</p>
+                
+                <div class="glass-card p-4 border-l-4 border-l-orange-400">
+                    <h3 class="font-bold flex items-center gap-2 mb-2"><i class="ph ph-sun text-orange-400"></i> Morning</h3>
+                    <p class="text-xs text-slate-400 mb-2">High Protein & Good Fats</p>
+                    <div class="bg-white/5 rounded p-2 text-sm">Eggs + Avocado + Oats</div>
+                    <div class="text-xs text-emerald-400 mt-2">Impact: Kickstarts metabolism.</div>
+                </div>
+
+                <div class="glass-card p-4 border-l-4 border-l-yellow-400">
+                    <h3 class="font-bold flex items-center gap-2 mb-2"><i class="ph ph-sun-horizon text-yellow-400"></i> Afternoon</h3>
+                    <p class="text-xs text-slate-400 mb-2">Complex Carbs & Lean Meat</p>
+                    <div class="bg-white/5 rounded p-2 text-sm">Grilled Chicken + Quinoa + Greens</div>
+                    <div class="text-xs text-emerald-400 mt-2">Impact: Sustained energy, muscle repair.</div>
+                </div>
+
+                <div class="glass-card p-4 border-l-4 border-l-blue-400">
+                    <h3 class="font-bold flex items-center gap-2 mb-2"><i class="ph ph-moon-stars text-blue-400"></i> Evening</h3>
+                    <p class="text-xs text-slate-400 mb-2">Light Digestion</p>
+                    <div class="bg-white/5 rounded p-2 text-sm">Baked Salmon + Steamed Broccoli</div>
+                    <div class="text-xs text-emerald-400 mt-2">Impact: Prevents fat storage before sleep.</div>
+                </div>
+            </div>
+
+            <div id="content-meals" class="space-y-6 hidden">
+                
+                <div>
+                    <h3 class="text-emerald-400 font-bold tracking-wider uppercase text-xs mb-3 pl-2">Level 1: Beginner</h3>
+                    <div class="glass-card p-5 mb-3 border border-emerald-500/20">
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="font-bold text-lg">Habit Builder Day</h3>
+                            <span class="text-xs bg-emerald-500/20 text-emerald-400 px-2 py-1 rounded">1800 kcal</span>
+                        </div>
+                        <ul class="text-sm text-slate-300 space-y-2 mb-3 list-disc pl-4">
+                            <li><strong>Breakfast:</strong> 2 Boiled Eggs + 1 Apple</li>
+                            <li><strong>Lunch:</strong> Chicken Salad + Olive Oil</li>
+                            <li><strong>Dinner:</strong> Grilled Fish + Mixed Veggies</li>
+                        </ul>
+                        <p class="text-[10px] text-slate-400 mt-2">Focus: Cut out processed sugars entirely. Do not worry about exact macros yet.</p>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-cyan-400 font-bold tracking-wider uppercase text-xs mb-3 pl-2">Level 2: Intermediate</h3>
+                    <div class="glass-card p-5 mb-3 border border-cyan-500/20">
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="font-bold text-lg">Fat Burner Protocol</h3>
+                            <span class="text-xs bg-cyan-500/20 text-cyan-400 px-2 py-1 rounded">1500 kcal</span>
+                        </div>
+                        <ul class="text-sm text-slate-300 space-y-2 mb-3 list-disc pl-4">
+                            <li><strong>Breakfast:</strong> Oatmeal, chia seeds, black coffee</li>
+                            <li><strong>Lunch:</strong> 150g Chicken breast, 50g Brown rice</li>
+                            <li><strong>Snack:</strong> Greek yogurt + Almonds</li>
+                            <li><strong>Dinner:</strong> Tofu/Paneer stir-fry with spinach</li>
+                        </ul>
+                        <p class="text-[10px] text-slate-400 mt-2">Focus: Strict portion control. High protein to maintain muscle during deficit.</p>
+                    </div>
+                </div>
+
+                <div>
+                    <h3 class="text-orange-400 font-bold tracking-wider uppercase text-xs mb-3 pl-2">Level 3: Advanced</h3>
+                    <div class="glass-card p-5 border border-orange-500/20">
+                        <div class="flex justify-between items-center mb-3">
+                            <h3 class="font-bold text-lg">Shredding Phase (Low Carb)</h3>
+                            <span class="text-xs bg-orange-500/20 text-orange-400 px-2 py-1 rounded">1300 kcal</span>
+                        </div>
+                        <ul class="text-sm text-slate-300 space-y-2 mb-3 list-disc pl-4">
+                            <li><strong>Breakfast:</strong> Fasting until 11 AM (Black coffee only)</li>
+                            <li><strong>Lunch:</strong> Large mixed greens + 200g Lean Turkey/Chicken</li>
+                            <li><strong>Dinner:</strong> Zucchini noodles + Salmon + Avocado</li>
+                        </ul>
+                        <p class="text-[10px] text-slate-400 mt-2">Focus: Intermittent fasting (16:8) + Ketogenic style eating to force fat oxidation.</p>
+                    </div>
+                </div>
+            </div>
+
+            <div id="content-ingredients" class="space-y-4 hidden">
+                <div class="glass-card p-5">
+                    <h3 class="font-bold mb-2 text-emerald-400">আপনার ঘরের খাবার</h3>
+                    <p class="text-xs text-slate-400 mb-4">আপনার কাছে থাকা ফল বা সবজির নাম লিখুন (যেমন: Apple, Spinach)।</p>
+                    <div class="flex gap-2 mb-4">
+                        <input type="text" id="fridge-input" placeholder="e.g. Apple, Banana..." class="flex-1 text-sm">
+                        <button onclick="analyzeFridge()" class="btn-primary px-4 rounded-xl"><i class="ph ph-magic-wand text-lg"></i></button>
+                    </div>
+                    <div id="fridge-result" class="hidden bg-white/5 p-4 rounded-xl border border-white/10 text-sm space-y-3"></div>
+                </div>
+            </div>
+        </main>
+
+        <main id="view-combos" class="view-section">
+            <p class="text-sm text-slate-300 mb-6">Synergistic food pairings that maximize nutrient absorption and fat burning.</p>
+            <div class="space-y-4">
+                <div class="glass-card p-4 flex gap-4 items-center relative overflow-hidden">
+                    <div class="absolute top-0 right-0 bg-emerald-500 text-[10px] font-bold px-2 py-1 rounded-bl-lg text-white">Rating: 9.5/10</div>
+                    <div class="w-16 h-16 rounded-full bg-yellow-500/20 flex items-center justify-center text-2xl flex-shrink-0 border border-yellow-500/30">🍌🥣</div>
+                    <div>
+                        <h3 class="font-bold mb-1">Banana + Oats</h3>
+                        <p class="text-xs text-slate-400 mb-1">Best time: Breakfast</p>
+                        <p class="text-xs text-emerald-300">Benefit: Pre-workout energy and heart health.</p>
+                    </div>
+                </div>
+                </div>
+        </main>
+        
+        <main id="view-recipes" class="view-section">
+            <div class="glass-card p-5 mb-6">
+                <h3 class="font-bold mb-2">Smart Suggestion Box</h3>
+                <p class="text-xs text-slate-400 mb-4">Type an ingredient you have, and AI will suggest how to use it for weight loss.</p>
+                <div class="flex gap-2">
+                    <input type="text" id="ingredient-input" placeholder="e.g., Carrot, Chicken, Oats..." class="flex-1">
+                    <button onclick="suggestIngredient()" class="btn-primary p-3 rounded-xl"><i class="ph ph-magnifying-glass"></i></button>
+                </div>
+            </div>
+            <div id="recipe-result" class="glass-card p-5 hidden">
+                <h3 id="rr-title" class="text-xl font-bold mb-3 text-emerald-400">--</h3>
+                <div class="space-y-3 text-sm">
+                    <div><span class="font-semibold text-slate-300">Healthy Recipe:</span> <span id="rr-recipe" class="text-slate-400">--</span></div>
+                    <div><span class="font-semibold text-slate-300">Best Combo:</span> <span id="rr-combo" class="text-slate-400">--</span></div>
+                    <div><span class="font-semibold text-slate-300">Meal Timing:</span> <span id="rr-timing" class="text-slate-400">--</span></div>
+                </div>
+            </div>
+        </main>
+
+        <main id="view-goals" class="view-section">
+            <div class="glass-card p-6 text-center mb-6">
+                <h2 class="text-3xl font-bold text-emerald-400 mb-2" id="goal-percent">0%</h2>
+                <p class="text-sm text-slate-400" id="goal-feedback">Start your daily tasks!</p>
+                <div class="w-full bg-white/10 rounded-full h-2 mt-4">
+                    <div id="goal-progress-bar" class="bg-gradient-to-r from-emerald-400 to-cyan-400 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+
+            <div class="glass-card p-2 space-y-1 mb-6">
+                <label class="flex items-center gap-4 p-4 hover:bg-white/5 rounded-xl cursor-pointer transition">
+                    <input type="checkbox" id="chk-eat" onchange="updateGoals('chk-eat')" class="w-5 h-5 accent-emerald-500 bg-transparent border-white/20">
+                    <span class="font-medium">Eat healthy within calorie limit</span>
+                </label>
+                <label class="flex items-center gap-4 p-4 hover:bg-white/5 rounded-xl cursor-pointer transition">
+                    <input type="checkbox" id="chk-walk" onchange="updateGoals('chk-walk')" class="w-5 h-5 accent-emerald-500">
+                    <span class="font-medium">Complete walking target (10k steps)</span>
+                </label>
+                <label class="flex items-center gap-4 p-4 hover:bg-white/5 rounded-xl cursor-pointer transition">
+                    <input type="checkbox" id="chk-water" onchange="updateGoals('chk-water')" class="w-5 h-5 accent-emerald-500">
+                    <span class="font-medium">Reach water intake goal</span>
+                </label>
+                <label class="flex items-center gap-4 p-4 hover:bg-white/5 rounded-xl cursor-pointer transition">
+                    <input type="checkbox" id="chk-workout" onchange="updateGoals('chk-workout')" class="w-5 h-5 accent-emerald-500">
+                    <span class="font-medium">Complete daily workout</span>
+                </label>
+                <label class="flex items-center gap-4 p-4 hover:bg-white/5 rounded-xl cursor-pointer transition">
+                    <input type="checkbox" id="chk-junk" onchange="updateGoals('chk-junk')" class="w-5 h-5 accent-emerald-500">
+                    <span class="font-medium">Avoid junk food & sugar</span>
+                </label>
+            </div>
+
+            <div class="mb-6">
+                <div class="flex gap-2 mb-3">
+                    <input type="text" id="new-task-input" placeholder="Add custom task..." class="flex-1 text-sm">
+                    <button onclick="addCustomTask()" class="btn-primary px-4 rounded-xl"><i class="ph ph-plus text-lg"></i></button>
+                </div>
+                <div id="custom-goals-container" class="glass-card p-2 space-y-1 hidden"></div>
+            </div>
+            <button onclick="submitGoals()" class="w-full btn-primary py-4">Save Today's Progress</button>
+        </main>
+
+        <main id="view-weight" class="view-section">
+            <div class="glass-card p-6 mb-6">
+                <h3 class="font-bold mb-4">Set Your Target</h3>
+                <div class="flex gap-4 mb-4">
+                    <div class="flex-1"><label class="text-xs text-slate-400 mb-1 block">Current (kg)</label><input type="number" id="inp-curr-weight" placeholder="e.g. 80"></div>
+                    <div class="flex-1"><label class="text-xs text-slate-400 mb-1 block">Target (kg)</label><input type="number" id="inp-target-weight" placeholder="e.g. 70"></div>
+                </div>
+                <button onclick="saveWeight()" class="w-full btn-primary">Update Weight</button>
+            </div>
+            <div id="weight-result-card" class="glass-card p-6 text-center hidden">
+                <h3 class="text-sm font-semibold text-slate-400 uppercase tracking-wider mb-2">Progress</h3>
+                <div class="text-4xl font-bold text-emerald-400 mb-2" id="weight-progress-pct">0%</div>
+                <p class="text-sm text-slate-300 mb-6" id="weight-timeline">Estimated timeline: --</p>
+                <div class="relative w-full h-4 bg-white/10 rounded-full overflow-hidden">
+                    <div id="weight-progress-bar-fill" class="absolute top-0 left-0 h-full bg-gradient-to-r from-orange-400 to-emerald-400 transition-all duration-1000" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between text-xs text-slate-400 mt-2"><span id="label-curr-weight">Start</span><span id="label-target-weight">Target</span></div>
+            </div>
+        </main>
+
+        <main id="view-water" class="view-section">
+            <div class="glass-card p-8 flex flex-col items-center mb-6">
+                <h2 class="text-xl font-bold mb-8">Daily Hydration</h2>
+                
+                <div class="relative w-48 h-48 rounded-full bg-white/5 border-4 border-white/10 flex items-center justify-center mb-8 overflow-hidden transform transition-transform duration-300" id="water-glass">
+                    <div id="water-wave" class="water-fill" style="height: 0%"></div>
+                    <div class="relative z-10 text-center">
+                        <div class="text-4xl font-bold text-white drop-shadow-md" id="water-text">0</div>
+                        <div class="text-sm text-cyan-200 drop-shadow-md" id="water-goal-text">/ 8 Glasses</div>
+                    </div>
+                </div>
+
+                <p id="water-feedback" class="text-sm text-slate-300 mb-6">You completed 0% of today's hydration goal.</p>
+
+                <div class="flex gap-6">
+                    <button onclick="updateWater(-1)" class="w-14 h-14 rounded-full bg-white/10 flex items-center justify-center text-2xl hover:bg-white/20 transition active:scale-90"><i class="ph ph-minus"></i></button>
+                    <button onclick="updateWater(1)" class="w-14 h-14 rounded-full bg-cyan-500 text-white shadow-[0_0_20px_rgba(6,182,212,0.4)] flex items-center justify-center text-2xl hover:bg-cyan-400 transition active:scale-90"><i class="ph ph-plus"></i></button>
+                </div>
+            </div>
+        </main>
+
+        <main id="view-progress" class="view-section">
+             <div class="glass-card p-5 mb-6">
+                <h3 class="font-bold mb-4">Weekly Consistency</h3>
+                <div class="flex items-end justify-between h-40 gap-2 mb-2 pb-2 border-b border-white/10" id="graph-container"></div>
+                <div class="flex justify-between text-[10px] text-slate-400"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+            </div>
+        </main>
+
+        <main id="view-bmi" class="view-section">
+             <div class="glass-card p-6 mb-6">
+                <h3 class="font-bold mb-4">Calculate BMI</h3>
+                <div class="space-y-4 mb-6">
+                    <div><label class="text-xs text-slate-400 mb-1 block">Height (cm)</label><input type="number" id="bmi-height"></div>
+                    <div><label class="text-xs text-slate-400 mb-1 block">Weight (kg)</label><input type="number" id="bmi-weight"></div>
+                </div>
+                <button onclick="calculateBMI()" class="w-full btn-primary">Calculate</button>
+            </div>
+            <div id="bmi-result" class="glass-card p-6 text-center hidden">
+                <div class="text-sm text-slate-400 uppercase tracking-wider mb-2">Your BMI</div>
+                <div id="bmi-val" class="text-5xl font-bold text-white mb-2">--</div>
+                <div id="bmi-cat" class="inline-block px-3 py-1 bg-white/10 rounded-full text-sm font-semibold mb-4">--</div>
+                <p id="bmi-sugg" class="text-sm text-slate-300">--</p>
+            </div>
+        </main>
+
+        <main id="view-calorie" class="view-section">
+            <div class="glass-card p-6 mb-6">
+                <h3 class="font-bold mb-4">Calorie Deficit</h3>
+                <div class="space-y-4 mb-6">
+                    <div class="flex gap-4">
+                        <div class="flex-1"><label class="text-xs text-slate-400 mb-1 block">Age</label><input type="number" id="cal-age"></div>
+                        <div class="flex-1"><label class="text-xs text-slate-400 mb-1 block">Gender</label>
+                            <select id="cal-gender"><option value="m">Male</option><option value="f">Female</option></select>
+                        </div>
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 mb-1 block">Activity Level</label>
+                        <select id="cal-activity">
+                            <option value="1.2">Sedentary</option><option value="1.375">Light</option>
+                            <option value="1.55">Moderate</option><option value="1.725">Active</option>
+                        </select>
+                    </div>
+                    <div class="flex gap-4">
+                        <div class="flex-1"><label class="text-xs text-slate-400 mb-1 block">Weight (kg)</label><input type="number" id="cal-weight"></div>
+                        <div class="flex-1"><label class="text-xs text-slate-400 mb-1 block">Height (cm)</label><input type="number" id="cal-height"></div>
+                    </div>
+                </div>
+                <button onclick="calculateDeficit()" class="w-full btn-primary">Calculate Target</button>
+            </div>
+            <div id="cal-result" class="glass-card p-6 hidden">
+                <div class="grid grid-cols-2 gap-4 text-center">
+                    <div><div class="text-xs text-slate-400 mb-1">Maintenance</div><div id="cal-maint" class="text-xl font-bold text-white">--</div></div>
+                    <div><div class="text-xs text-slate-400 mb-1">Deficit Target</div><div id="cal-target" class="text-xl font-bold text-emerald-400">--</div></div>
+                </div>
+            </div>
+        </main>
+
+        <main id="view-workout" class="view-section">
+            <div class="flex items-center justify-between mb-4">
+                <p class="text-sm text-slate-300 font-medium">Smart interactive routines.</p>
+                <label class="flex items-center gap-2 cursor-pointer bg-white/5 px-3 py-1 rounded-full border border-white/10">
+                    <input type="checkbox" id="alarm-toggle" checked class="w-4 h-4 accent-emerald-500">
+                    <span class="text-xs font-semibold text-slate-300">Alarm & Vibe</span>
+                </label>
+            </div>
+
+            <div class="space-y-4">
+                <div class="glass-card p-5 relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 text-6xl opacity-10">🚶</div>
+                    <h3 class="font-bold text-lg mb-1 text-emerald-400">Daily Walking Plan</h3>
+                    
+                    <div class="flex items-center justify-between bg-black/20 rounded-xl p-2 mb-4 mt-3">
+                        <button onclick="adjustTimer('walk', -5)" class="w-8 h-8 flex items-center justify-center bg-white/10 rounded-lg hover:bg-white/20">-</button>
+                        <span id="time-display-walk" class="font-mono text-lg font-bold">20 min</span>
+                        <button onclick="adjustTimer('walk', 5)" class="w-8 h-8 flex items-center justify-center bg-white/10 rounded-lg hover:bg-white/20">+</button>
+                    </div>
+
+                    <button id="btn-walk" onclick="startWorkoutTimer('walk', 'Daily Walking Plan')" class="w-full py-3 bg-emerald-500/20 text-emerald-400 rounded-xl text-sm font-semibold hover:bg-emerald-500 hover:text-white border border-emerald-500/30 transition-all duration-300">
+                        <i class="ph ph-play-circle text-lg inline-block align-middle mr-1"></i> Start Routine
+                    </button>
+                </div>
+
+                <div class="glass-card p-5 relative overflow-hidden">
+                    <div class="absolute -right-4 -top-4 text-6xl opacity-10">🔥</div>
+                    <h3 class="font-bold text-lg mb-1 text-orange-400">Basic Bodyweight</h3>
+                    
+                    <div class="flex items-center justify-between bg-black/20 rounded-xl p-2 mb-4 mt-3">
+                        <button onclick="adjustTimer('bodyweight', -1)" class="w-8 h-8 flex items-center justify-center bg-white/10 rounded-lg hover:bg-white/20">-</button>
+                        <span id="time-display-bodyweight" class="font-mono text-lg font-bold">15 min</span>
+                        <button onclick="adjustTimer('bodyweight', 1)" class="w-8 h-8 flex items-center justify-center bg-white/10 rounded-lg hover:bg-white/20">+</button>
+                    </div>
+
+                    <button id="btn-bodyweight" onclick="startWorkoutTimer('bodyweight', 'Basic Bodyweight')" class="w-full py-3 bg-orange-500/20 text-orange-400 rounded-xl text-sm font-semibold hover:bg-orange-500 hover:text-white border border-orange-500/30 transition-all duration-300">
+                        <i class="ph ph-play-circle text-lg inline-block align-middle mr-1"></i> Start Routine
+                    </button>
+                </div>
+            </div>
+        </main>
+
+        <main id="view-more" class="view-section">
+            <div class="grid grid-cols-3 gap-4">
+                <button onclick="nav('bmi')" class="glass-card p-4 flex flex-col items-center text-center gap-2"><i class="ph ph-calculator text-2xl text-blue-400"></i><span class="text-[10px] font-semibold uppercase">BMI</span></button>
+                <button onclick="nav('calorie')" class="glass-card p-4 flex flex-col items-center text-center gap-2"><i class="ph ph-fire text-2xl text-orange-400"></i><span class="text-[10px] font-semibold uppercase">Deficit</span></button>
+                <button onclick="nav('combos')" class="glass-card p-4 flex flex-col items-center text-center gap-2"><i class="ph ph-puzzle-piece text-2xl text-purple-400"></i><span class="text-[10px] font-semibold uppercase">Combos</span></button>
+                <button onclick="nav('recipes')" class="glass-card p-4 flex flex-col items-center text-center gap-2"><i class="ph ph-cooking-pot text-2xl text-yellow-400"></i><span class="text-[10px] font-semibold uppercase">Recipes</span></button>
+                <button onclick="nav('progress')" class="glass-card p-4 flex flex-col items-center text-center gap-2"><i class="ph ph-chart-line-up text-2xl text-emerald-400"></i><span class="text-[10px] font-semibold uppercase">Graph</span></button>
+                <button onclick="nav('settings')" class="glass-card p-4 flex flex-col items-center text-center gap-2"><i class="ph ph-gear text-2xl text-slate-400"></i><span class="text-[10px] font-semibold uppercase">Settings</span></button>
+            </div>
+        </main>
+
+        <main id="view-settings" class="view-section">
+            <div class="flex flex-col h-[70vh]">
+                <div class="glass-card p-5 mb-4">
+                    <h3 class="font-bold mb-4">Data Management</h3>
+                    <button onclick="clearData()" class="w-full py-3 bg-red-500/20 text-red-400 rounded-xl font-semibold hover:bg-red-500/30 transition">Reset All App Data</button>
+                </div>
+                <div class="mt-auto text-center pb-4">
+                    <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-white/5 mb-2"><i class="ph-fill ph-leaf text-emerald-400 text-xl"></i></div>
+                    <h2 class="font-bold text-lg mb-1">LeanUp</h2>
+                    <p class="text-xs text-slate-500 mb-6">Version 1.0.0</p>
+                    <div class="text-sm font-semibold tracking-widest text-slate-400 uppercase">Adnan's Work.</div>
+                </div>
+            </div>
+        </main>
+
+        <nav class="fixed bottom-0 left-0 w-full z-50 px-4 pb-6 pt-2 bg-gradient-to-t from-[#020617] via-[#020617]/90 to-transparent">
+            <div class="max-w-md mx-auto glass-card rounded-full p-2 flex justify-between items-center shadow-2xl border border-white/10 bg-[#020617]/50">
+                <button onclick="nav('home')" class="nav-btn p-3 rounded-full flex-1 flex justify-center text-emerald-400 bg-white/10 transition" data-target="home"><i class="ph-fill ph-house text-2xl"></i></button>
+                <button onclick="nav('scanner')" class="nav-btn p-3 rounded-full flex-1 flex justify-center text-slate-400 hover:text-white transition" data-target="scanner"><i class="ph ph-scan text-2xl"></i></button>
+                <button onclick="nav('meal-plan')" class="nav-btn p-3 rounded-full flex-1 flex justify-center text-slate-400 hover:text-white transition" data-target="meal-plan"><i class="ph ph-fork-knife text-2xl"></i></button>
+                <button onclick="nav('water')" class="nav-btn p-3 rounded-full flex-1 flex justify-center text-slate-400 hover:text-white transition" data-target="water"><i class="ph ph-drop text-2xl"></i></button>
+                <button onclick="nav('more')" class="nav-btn p-3 rounded-full flex-1 flex justify-center text-slate-400 hover:text-white transition" data-target="more"><i class="ph ph-squares-four text-2xl"></i></button>
+            </div>
+        </nav>
+
+        <div id="success-overlay" class="fixed inset-0 z-[100] flex items-center justify-center pointer-events-none opacity-0 transition-opacity duration-500">
+            <div class="absolute inset-0 bg-[#020617]/40 backdrop-blur-md"></div>
+            <div id="success-card" class="relative glass-card p-8 text-center transform scale-75 translate-y-10 opacity-0 transition-all duration-500 ease-out flex flex-col items-center border border-emerald-400/20 shadow-[0_10px_40px_rgba(16,185,129,0.2)] w-4/5 max-w-sm">
+                <div class="w-20 h-20 rounded-full bg-gradient-to-tr from-emerald-400 to-cyan-400 flex items-center justify-center mb-5 shadow-[0_0_30px_rgba(16,185,129,0.4)] animate-[bounce_1s_infinite]">
+                    <i class="ph-fill ph-check-circle text-5xl text-white"></i>
+                </div>
+                <h2 id="success-title" class="text-2xl font-bold text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400 mb-2 tracking-tight">Awesome!</h2>
+                <p id="success-msg" class="text-slate-300 text-sm font-medium">Task completed successfully.</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        // State Management
+        let appState = { weight: null, targetWeight: null, waterGoal: 8, waterConsumed: 0, goals: { eat: false, walk: false, water: false, workout: false, junk: false }, customGoals: [] };
+        let viewHistory = ['home'];
+        let previousGoalPct = 0;
+
+        // Workout Timers State
+        let workoutTimes = { walk: 20, bodyweight: 15 };
+        let activeTimers = { walk: null, bodyweight: null };
+        
+        // Camera State
+        let videoStream = null;
+
+        window.onload = () => {
+            setTimeout(() => {
+                const intro = document.getElementById('intro-screen');
+                intro.style.opacity = '0';
+                setTimeout(() => {
+                    intro.style.display = 'none';
+                    document.getElementById('app-container').classList.remove('hidden');
+                    loadState(); updateHomeView(); generateGraph(); setMotivation();
+                }, 800);
+            }, 3000);
+        };
+
+        // --- NEW CENTRALIZED SUCCESS SYSTEM ---
+        function showSuccessAnimation(title, message) {
+            const overlay = document.getElementById('success-overlay');
+            const card = document.getElementById('success-card');
+            
+            document.getElementById('success-title').innerText = title;
+            document.getElementById('success-msg').innerText = message;
+            
+            overlay.classList.remove('pointer-events-none', 'opacity-0');
+            card.classList.remove('scale-75', 'translate-y-10', 'opacity-0');
+            card.classList.add('scale-100', 'translate-y-0', 'opacity-100');
+
+            // Try device vibration if allowed
+            triggerVibration([100, 50, 100]);
+
+            setTimeout(() => {
+                overlay.classList.add('pointer-events-none', 'opacity-0');
+                card.classList.remove('scale-100', 'translate-y-0', 'opacity-100');
+                card.classList.add('scale-75', 'translate-y-10', 'opacity-0');
+            }, 2500);
+        }
+
+        // Audio & Vibe System
+        function triggerVibration(pattern) {
+            const alarmsOn = document.getElementById('alarm-toggle').checked;
+            if(alarmsOn && navigator.vibrate) navigator.vibrate(pattern);
+        }
+
+        function playAlarmSound() {
+            const alarmsOn = document.getElementById('alarm-toggle').checked;
+            if(!alarmsOn) return;
+            triggerVibration([300, 100, 300, 100, 300]);
+            
+            // Web Audio API for a modern beep without needing external mp3
+            try {
+                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = ctx.createOscillator();
+                const gainNode = ctx.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(600, ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(800, ctx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.5, ctx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, ctx.currentTime + 0.5);
+                osc.connect(gainNode);
+                gainNode.connect(ctx.destination);
+                osc.start(); osc.stop(ctx.currentTime + 0.5);
+            } catch(e) { console.log("Audio not supported"); }
+        }
+
+        // --- WORKOUT LOGIC ---
+        function adjustTimer(type, mins) {
+            if(activeTimers[type]) return; // disable adjustment while running
+            workoutTimes[type] += mins;
+            if(workoutTimes[type] < 1) workoutTimes[type] = 1;
+            document.getElementById(`time-display-${type}`).innerText = `${workoutTimes[type]} min`;
+        }
+
+        function startWorkoutTimer(type, workoutName) {
+            const btn = document.getElementById(`btn-${type}`);
+            
+            if(activeTimers[type]) {
+                // Cancel timer
+                clearInterval(activeTimers[type]);
+                activeTimers[type] = null;
+                btn.innerHTML = `<i class="ph ph-play-circle text-lg inline-block align-middle mr-1"></i> Start Routine`;
+                document.getElementById(`time-display-${type}`).innerText = `${workoutTimes[type]} min`;
+                return;
+            }
+
+            let timeLeft = workoutTimes[type] * 60;
+            
+            activeTimers[type] = setInterval(() => {
+                timeLeft--;
+                const m = Math.floor(timeLeft / 60);
+                const s = timeLeft % 60;
+                btn.innerHTML = `<i class="ph ph-stop-circle text-lg inline-block align-middle mr-1"></i> ${m}:${s < 10 ? '0' : ''}${s} - Stop`;
+                
+                if(timeLeft <= 0) {
+                    clearInterval(activeTimers[type]);
+                    activeTimers[type] = null;
+                    btn.innerHTML = `<i class="ph ph-check-circle text-lg inline-block align-middle mr-1"></i> Completed`;
+                    playAlarmSound();
+                    finishWorkout(workoutName);
+                    document.getElementById(`time-display-${type}`).innerText = `${workoutTimes[type]} min`;
+                }
+            }, 1000);
+        }
+
+        function finishWorkout(workoutName) {
+            appState.goals.workout = true;
+            document.getElementById('chk-workout').checked = true;
+            saveState(); updateGoalsUI();
+            showSuccessAnimation("Workout Complete!", `Great job finishing the ${workoutName}! Keep pushing!`);
+        }
+
+        // --- CAMERA LOGIC ---
+        async function startCamera() {
+            const video = document.getElementById('live-camera-feed');
+            const mock = document.getElementById('camera-feed-mock');
+            try {
+                videoStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+                video.srcObject = videoStream;
+                video.classList.remove('hidden');
+                mock.classList.add('hidden');
+            } catch(err) {
+                console.error("Camera access denied or unavailable", err);
+                mock.innerHTML = `<svg xmlns='http://www.w3.org/2000/svg' width='400' height='600'><rect width='400' height='600' fill='%23111827'/><text x='50%' y='50%' dominant-baseline='middle' text-anchor='middle' fill='%23ef4444' font-family='sans-serif' font-size='14'>Camera access denied.</text><text x='50%' y='55%' dominant-baseline='middle' text-anchor='middle' fill='%2364748b' font-family='sans-serif' font-size='12'>Allow permissions to use scanner.</text></svg>`;
+            }
+        }
+
+        function stopCamera() {
+            if(videoStream) {
+                videoStream.getTracks().forEach(track => track.stop());
+                videoStream = null;
+            }
+        }
+
+        function captureAndScan() {
+            const video = document.getElementById('live-camera-feed');
+            const canvas = document.getElementById('camera-canvas');
+            const btn = document.getElementById('btn-scan');
+            const line = document.getElementById('scan-line');
+            const result = document.getElementById('scan-result');
+
+            if(!videoStream) {
+                alert("Camera is not active."); return;
+            }
+
+            // Capture frame to canvas to "freeze" it
+            canvas.width = video.videoWidth; canvas.height = video.videoHeight;
+            canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+            canvas.classList.remove('hidden');
+            video.classList.add('hidden'); // hide live feed
+
+            btn.innerHTML = '<i class="ph ph-spinner animate-spin text-xl"></i> Analyzing...';
+            btn.disabled = true;
+            line.style.display = 'block';
+            result.classList.add('hidden');
+
+            // Simulate AI processing delay
+            setTimeout(() => {
+                line.style.display = 'none';
+                btn.innerHTML = '<i class="ph ph-aperture text-xl"></i> Scan Another';
+                btn.disabled = false;
+                
+                // Show live feed again for next scan
+                canvas.classList.add('hidden');
+                video.classList.remove('hidden');
+                
+                const f = foods[Math.floor(Math.random() * foods.length)];
+                document.getElementById('scan-name').innerText = f.name;
+                document.getElementById('scan-cal').innerText = `${f.cal} kcal`;
+                document.getElementById('scan-p').innerText = f.p;
+                document.getElementById('scan-c').innerText = f.c;
+                document.getElementById('scan-f').innerText = f.f;
+                document.getElementById('scan-fi').innerText = f.fi;
+                document.getElementById('scan-verdict').innerText = f.verdict;
+                
+                result.classList.remove('hidden');
+                triggerVibration([50]); // Short vibe on success
+            }, 2500);
+        }
+
+        // --- CORE LOGIC ---
+        function loadState() {
+            const saved = localStorage.getItem('leanUpState');
+            if (saved) appState = JSON.parse(saved);
+            
+            if(appState.weight) document.getElementById('inp-curr-weight').value = appState.weight;
+            if(appState.targetWeight) document.getElementById('inp-target-weight').value = appState.targetWeight;
+            
+            ['eat', 'walk', 'water', 'workout', 'junk'].forEach(k => {
+                document.getElementById(`chk-${k}`).checked = appState.goals[k];
+            });
+            
+            if(!appState.customGoals) appState.customGoals = [];
+            renderCustomTasks(); updateWaterUI(); updateGoalsUI(); updateWeightUI();
+        }
+
+        function saveState() { localStorage.setItem('leanUpState', JSON.stringify(appState)); updateHomeView(); }
+
+        function clearData() {
+            if(confirm("Are you sure you want to reset all progress?")) {
+                localStorage.removeItem('leanUpState'); location.reload();
+            }
+        }
+
+        const titles = { 'home': 'Home', 'scanner': 'Food Scanner', 'meal-plan': 'Meal Plan', 'combos': 'Food Combos', 'recipes': 'Smart Recipes', 'goals': 'Daily Goals', 'weight': 'Weight Tracking', 'water': 'Hydration', 'progress': 'Your Progress', 'bmi': 'BMI Calculator', 'calorie': 'Deficit Calculator', 'workout': 'Workouts', 'more': 'More Features', 'settings': 'Settings' };
+
+        function nav(viewId, isBack = false) {
+            // Handle Camera Lifecycle
+            if(viewId === 'scanner') startCamera();
+            else stopCamera();
+
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${viewId}`).classList.add('active');
+            
+            const headerLeft = document.getElementById('header-left');
+            if(viewId === 'home') {
+                headerLeft.innerHTML = `<i class="ph-fill ph-leaf text-emerald-400 text-2xl"></i><h2 class="text-xl font-bold tracking-tight" id="header-title">Home</h2>`;
+                viewHistory = ['home'];
+            } else {
+                headerLeft.innerHTML = `<button onclick="goBack()" class="flex items-center justify-center w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 backdrop-blur-md border border-white/10 transition-all mr-2"><i class="ph ph-caret-left text-emerald-400 text-xl"></i></button><h2 class="text-xl font-bold tracking-tight" id="header-title">${titles[viewId] || 'LeanUp'}</h2>`;
+                if(!isBack && viewHistory[viewHistory.length - 1] !== viewId) viewHistory.push(viewId);
+            }
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-emerald-400', 'bg-white/10');
+                btn.classList.add('text-slate-400');
+                btn.querySelector('i').classList.replace('ph-fill', 'ph');
+                
+                if (btn.dataset.target === viewId || (viewId === 'home' && btn.dataset.target==='home')) {
+                    btn.classList.add('text-emerald-400', 'bg-white/10'); btn.classList.remove('text-slate-400');
+                    btn.querySelector('i').classList.replace('ph', 'ph-fill');
+                }
+            });
+        }
+
+        function goBack() {
+            if(viewHistory.length > 1) { viewHistory.pop(); nav(viewHistory[viewHistory.length - 1], true); } 
+            else nav('home');
+        }
+
+        function updateHomeView() {
+            if (appState.weight && appState.targetWeight) {
+                document.getElementById('home-weight-status').innerText = `${appState.weight} kg`;
+                document.getElementById('home-weight-target').innerHTML = `Target: ${appState.targetWeight} kg &rarr;`;
+            } else {
+                document.getElementById('home-weight-status').innerText = `-- kg`;
+                document.getElementById('home-weight-target').innerHTML = `Set goal &rarr;`;
+            }
+        }
+
+        const quotes = ["You are getting closer to your target body.", "Every healthy meal is a step forward.", "Hydration is the key to fat loss.", "Discipline today leads to a stronger tomorrow."];
+        function setMotivation() { document.getElementById('ai-motivation-text').innerText = quotes[Math.floor(Math.random() * quotes.length)]; }
+
+        const foods = [
+            { name: "Avocado", cal: 240, p: "3g", c: "12g", f: "22g", fi: "10g", verdict: "Excellent for fat loss" },
+            { name: "Banana", cal: 105, p: "1g", c: "27g", f: "0g", fi: "3g", verdict: "Great pre-workout energy" },
+            { name: "Grilled Chicken", cal: 165, p: "31g", c: "0g", f: "4g", fi: "0g", verdict: "Perfect lean muscle builder" }
+        ];
+
+        function switchMealTab(tab) {
+            ['structure', 'meals', 'ingredients'].forEach(t => {
+                document.getElementById(`tab-${t}`).className = "flex-1 py-2 text-sm font-medium rounded-lg text-slate-400 transition";
+                document.getElementById(`content-${t}`).classList.add('hidden');
+            });
+            document.getElementById(`tab-${tab}`).className = "flex-1 py-2 text-sm font-medium rounded-lg bg-white/10 text-white transition";
+            document.getElementById(`content-${tab}`).classList.remove('hidden');
+        }
+
+        function analyzeFridge() {
+            const item = document.getElementById('fridge-input').value.trim();
+            if(!item) return alert("দয়া করে ফল বা সবজির নাম লিখুন।");
+            document.getElementById('fridge-result').innerHTML = `<div class="font-bold text-emerald-400 text-lg mb-2 border-b border-white/10 pb-2">${item.toUpperCase()}</div><div><span class="text-slate-400 text-xs uppercase block mb-1">উপকারিতা</span> <span class="font-medium">মেটাবলিজম বাড়ায় এবং ফ্যাট লসে সাহায্য করে।</span></div><div><span class="text-slate-400 text-xs uppercase block mb-1">কার্যকারিতা</span> <span class="text-emerald-400 font-bold">উচ্চ (High)</span></div>`;
+            document.getElementById('fridge-result').classList.remove('hidden');
+        }
+
+        function suggestIngredient() {
+            const input = document.getElementById('ingredient-input').value.toLowerCase();
+            if(!input) return;
+            document.getElementById('rr-title').innerText = `AI Suggestion for ${input}`;
+            document.getElementById('rr-recipe').innerText = `Roasted ${input} with olive oil.`;
+            document.getElementById('rr-combo').innerText = `Lean protein source.`;
+            document.getElementById('rr-timing').innerText = `Lunch or dinner.`;
+            document.getElementById('recipe-result').classList.remove('hidden');
+        }
+
+        function updateGoals(checkboxId) {
+            appState.goals.eat = document.getElementById('chk-eat').checked;
+            appState.goals.walk = document.getElementById('chk-walk').checked;
+            appState.goals.water = document.getElementById('chk-water').checked;
+            appState.goals.workout = document.getElementById('chk-workout').checked;
+            appState.goals.junk = document.getElementById('chk-junk').checked;
+            
+            if(checkboxId && document.getElementById(checkboxId).checked) {
+                showSuccessAnimation("Good Step!", "You've successfully tracked a daily habit.");
+            }
+            updateGoalsUI(); saveState();
+        }
+
+        function updateGoalsUI() {
+            let completed = 0; const keys = Object.keys(appState.goals);
+            keys.forEach(k => { if(appState.goals[k]) completed++; });
+            
+            let totalTasks = keys.length;
+            if(appState.customGoals && appState.customGoals.length > 0) {
+                totalTasks += appState.customGoals.length;
+                appState.customGoals.forEach(t => { if(t.done) completed++; });
+            }
+
+            const pct = Math.round((completed / totalTasks) * 100);
+            document.getElementById('goal-percent').innerText = `${pct}%`;
+            document.getElementById('goal-progress-bar').style.width = `${pct}%`;
+            document.getElementById('home-goals-text').innerText = `${pct}%`;
+            document.getElementById('home-goals-bar').style.width = `${pct}%`;
+
+            if(pct === 100) document.getElementById('goal-feedback').innerText = "Perfect! You crushed it today!";
+            else if(pct > 50) document.getElementById('goal-feedback').innerText = "Great job, almost there!";
+            else document.getElementById('goal-feedback').innerText = "Keep going, you can do this!";
+
+            if (pct === 100 && previousGoalPct < 100) {
+                setTimeout(() => { showSuccessAnimation("All Goals Met! 🎉", "Incredible discipline today! You are building a stronger you."); }, 500);
+            }
+            previousGoalPct = pct;
+        }
+
+        function addCustomTask() {
+            const input = document.getElementById('new-task-input');
+            const text = input.value.trim();
+            if(!text) return;
+            if(!appState.customGoals) appState.customGoals = [];
+            appState.customGoals.push({ id: Date.now(), text: text, done: false });
+            input.value = ''; saveState(); renderCustomTasks(); updateGoalsUI();
+        }
+
+        function toggleCustomTask(id) {
+            const task = appState.customGoals.find(t => t.id === id);
+            if(task) {
+                task.done = !task.done;
+                if(task.done) showSuccessAnimation("Task Done!", "Custom target achieved.");
+                saveState(); updateGoalsUI(); renderCustomTasks();
+            }
+        }
+
+        function renderCustomTasks() {
+            const container = document.getElementById('custom-goals-container');
+            if(!appState.customGoals || appState.customGoals.length === 0) { container.classList.add('hidden'); return; }
+            container.classList.remove('hidden');
+            container.innerHTML = appState.customGoals.map(t => `<label class="flex items-center gap-4 p-3 hover:bg-white/5 rounded-xl cursor-pointer transition border border-white/5"><input type="checkbox" onchange="toggleCustomTask(${t.id})" ${t.done ? 'checked' : ''} class="w-5 h-5 accent-emerald-500"><span class="font-medium text-sm ${t.done ? 'line-through text-slate-500' : ''}">${t.text}</span></label>`).join('');
+        }
+
+        function submitGoals() { saveState(); showSuccessAnimation("Saved", "Your daily progress has been logged."); }
+
+        function saveWeight() {
+            const curr = parseFloat(document.getElementById('inp-curr-weight').value);
+            const targ = parseFloat(document.getElementById('inp-target-weight').value);
+            if(!curr || !targ) return alert("Please enter both weights.");
+            appState.weight = curr; appState.targetWeight = targ;
+            saveState(); updateWeightUI();
+        }
+
+        function updateWeightUI() {
+            if(!appState.weight || !appState.targetWeight) return;
+            document.getElementById('weight-result-card').classList.remove('hidden');
+            document.getElementById('label-curr-weight').innerText = `${appState.weight}kg`;
+            document.getElementById('label-target-weight').innerText = `${appState.targetWeight}kg`;
+            
+            let start = appState.weight + 5; 
+            let totalToLose = start - appState.targetWeight;
+            let lost = start - appState.weight;
+            let pct = Math.max(0, Math.min(100, Math.round((lost / totalToLose) * 100)));
+            if(appState.targetWeight > appState.weight) pct = 0; 
+            
+            document.getElementById('weight-progress-pct').innerText = `${pct}%`;
+            document.getElementById('weight-progress-bar-fill').style.width = `${pct}%`;
+            document.getElementById('weight-timeline').innerText = `Estimated timeline: ${Math.round(Math.abs(appState.weight - appState.targetWeight) / 0.5)} weeks`;
+        }
+
+        function updateWater(change) {
+            appState.waterConsumed += change;
+            if(appState.waterConsumed < 0) appState.waterConsumed = 0;
+            if(appState.waterConsumed > appState.waterGoal) appState.waterConsumed = appState.waterGoal;
+            
+            // Add a little pop effect to the glass
+            const glass = document.getElementById('water-glass');
+            glass.classList.add('scale-105');
+            setTimeout(() => glass.classList.remove('scale-105'), 200);
+
+            if(appState.waterConsumed === appState.waterGoal && change > 0) {
+                showSuccessAnimation("Hydration Goal Met! 💧", "Excellent! Your body is perfectly hydrated for fat loss.");
+                appState.goals.water = true;
+                document.getElementById('chk-water').checked = true;
+                updateGoalsUI();
+            }
+
+            saveState(); updateWaterUI();
+        }
+
+        function updateWaterUI() {
+            const pct = Math.round((appState.waterConsumed / appState.waterGoal) * 100);
+            document.getElementById('water-text').innerText = appState.waterConsumed;
+            document.getElementById('water-wave').style.height = `${pct}%`;
+            document.getElementById('water-feedback').innerText = `You completed ${pct}% of today's hydration goal.`;
+            document.getElementById('home-water-status').innerText = `${pct}%`;
+            document.getElementById('home-water-bar').style.width = `${pct}%`;
+        }
+
+        function generateGraph() {
+            const container = document.getElementById('graph-container'); container.innerHTML = '';
+            [40, 60, 50, 80, 70, 90, 85].forEach((h, i) => {
+                const bar = document.createElement('div');
+                bar.className = `w-full rounded-t-sm transition-all duration-1000 ${i === 6 ? 'bg-emerald-400' : 'bg-white/20'}`;
+                bar.style.height = '0%'; container.appendChild(bar);
+                setTimeout(() => { bar.style.height = `${h}%`; }, 100 * i);
+            });
+        }
+
+        function calculateBMI() {
+            const h = parseFloat(document.getElementById('bmi-height').value) / 100;
+            const w = parseFloat(document.getElementById('bmi-weight').value);
+            if(!h || !w) return alert("Enter height and weight.");
+            const bmi = (w / (h * h)).toFixed(1); let cat = "", sugg = "", color = "text-white";
+            if(bmi < 18.5) { cat = "Underweight"; color="text-blue-400"; sugg="Caloric surplus needed."; }
+            else if(bmi < 24.9) { cat = "Normal"; color="text-emerald-400"; sugg="Maintain current diet."; }
+            else if(bmi < 29.9) { cat = "Overweight"; color="text-orange-400"; sugg="Slight deficit needed."; }
+            else { cat = "Obese"; color="text-red-400"; sugg="Structured meal plan required."; }
+            
+            document.getElementById('bmi-result').classList.remove('hidden');
+            document.getElementById('bmi-val').innerText = bmi; document.getElementById('bmi-val').className = `text-5xl font-bold mb-2 ${color}`;
+            document.getElementById('bmi-cat').innerText = cat; document.getElementById('bmi-sugg').innerText = sugg;
+        }
+
+        function calculateDeficit() {
+            const age = parseFloat(document.getElementById('cal-age').value);
+            const weight = parseFloat(document.getElementById('cal-weight').value);
+            const height = parseFloat(document.getElementById('cal-height').value);
+            const gender = document.getElementById('cal-gender').value;
+            const act = parseFloat(document.getElementById('cal-activity').value);
+            if(!age || !weight || !height) return alert("Fill all fields.");
+
+            let bmr = (10 * weight) + (6.25 * height) - (5 * age) + (gender === 'm' ? 5 : -161);
+            const maint = Math.round(bmr * act);
+            document.getElementById('cal-result').classList.remove('hidden');
+            document.getElementById('cal-maint').innerText = `${maint} kcal`;
+            document.getElementById('cal-target').innerText = `${maint - 500} kcal`;
+        }
+    </script>
+</body>
+</html>
